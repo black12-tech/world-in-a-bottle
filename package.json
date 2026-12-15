@@ -1,0 +1,34 @@
+{
+  "name": "world-in-a-bottle",
+  "version": "1.0.0",
+  "description": "A miniature living world inside a glass bottle",
+  "scripts": {
+    "test": "node --test tests/loop.test.js && node tests/view.js",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "film": "node scripts/film.js",
+    "verify": "node scripts/verify.js",
+    "sound": "node scripts/sound.js",
+    "portable": "node scripts/portable.js",
+    "compact": "node scripts/sound.js --compact"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/black12-tech/world-in-a-bottle.git"
+  },
+  "keywords": [],
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/black12-tech/world-in-a-bottle/issues"
+  },
+  "homepage": "https://github.com/black12-tech/world-in-a-bottle#readme",
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0",
+    "vite": "^7.3.8"
+  },
+  "private": true
+}
