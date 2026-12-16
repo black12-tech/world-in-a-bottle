@@ -3,3 +3,6 @@ dist
 video/*.mp4
 frames
 *.log
+
+screenshots/look*/
+screenshots/portable/

@@ -4,7 +4,7 @@ body{margin:0;overflow:hidden;background:#07090e;color:var(--ivory);font-family:
 canvas,main,#loading{position:fixed;inset:0;width:100%;height:100%;height:100dvh}
 canvas{display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
-main{pointer-events:none;transition:opacity .35s;background:linear-gradient(#02030438,transparent 15%,transparent 80%,#030509a6);text-shadow:0 1px 8px #000c}
+main{pointer-events:none;transition:opacity .35s;background:linear-gradient(#02060db3,transparent 20%,transparent 79%,#030509ae),linear-gradient(90deg,#01050b52,transparent 24%,transparent 80%,#01050b40);text-shadow:0 1px 5px #000d}
 main>*,#loading{position:absolute}
 body.clean main,.record main,.record #loading{opacity:0;visibility:hidden}
 body.clean canvas{cursor:none}
@@ -110,4 +110,8 @@ input::-moz-range-thumb{border:0;border-radius:50%;width:10px;height:10px;backgr
 @media(hover:none){
   button:hover:not([aria-pressed=true]){color:inherit}
   #tools>button:hover,.zoom button:hover{background:none}
+}
+
+@media(max-width:760px) and (orientation:portrait){
+  main{background:linear-gradient(#050813bd,transparent 23%,transparent 74%,#030610bf)}
 }

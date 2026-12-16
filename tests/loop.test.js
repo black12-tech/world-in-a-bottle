@@ -36,3 +36,20 @@ test('Audio is bounded and non-silent',()=>{
   for(const v of soundscape())peak=Math.max(Math.abs(v),peak)
   assert.ok(peak<1&&peak>.01)
 })
+
+import {resolutionControl} from '../src/mobile.js'
+test('Mobile resolution responds only to a sustained frame-time change',()=>{
+  const monitor=resolutionControl()
+  const tick=(frames,dt)=>{for(let i=0;i<frames;i++)monitor.measure(dt)}
+  tick(1,3)
+  tick(36,1/18)
+  assert.equal(monitor.scale,1)
+  tick(24,1/18)
+  assert.equal(monitor.scale,.89)
+  tick(80,1/20)
+  assert.equal(monitor.scale,.78)
+  tick(120,1/30)
+  assert.equal(monitor.scale,.78)
+  tick(600,1/60)
+  assert.equal(monitor.scale,1)
+})

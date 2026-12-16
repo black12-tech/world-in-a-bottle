@@ -32,6 +32,10 @@ export function build({root,mat,label,rand,glow,shadow}) {
       const dx=x+pw*(i-(n-1)/2)
       box(dx,y,z+face*.046,pw-.05,h-.12,.026,lit,'light')
       box(dx,y+h*.28,z+face*.071,pw,.033,.035,sash)
+      if(i>0){
+        box(dx-pw*.5,y,z+face*.068,.047,h-.076,.04,sash)
+        if(h>1.3)box(dx-pw*.5,y-.13,z+face*.092,.026,.122,.013,0xa7814c,'metal')
+      }
       if(sash===dark){
         box(dx,y-h*.2,z+face*.07,pw,.024,.035,sash)
         box(dx,y,z+face*.066,.02,h,.032,sash)
@@ -39,6 +43,7 @@ export function build({root,mat,label,rand,glow,shadow}) {
     }
     box(x,y-h*.5,z+face*.036,w+.09,.085,.18,sash)
     box(x,y+h*.5,z+face*.036,w+.09,.089,.16,sash)
+    box(x,y-h*.5+.046,z+face*.112,w+.12,.021,.038,0x96633b)
   }
   function balcony(y,w) {
     box(0,y,.245,w,.1,.56,dark)
@@ -236,6 +241,8 @@ export function build({root,mat,label,rand,glow,shadow}) {
         pole(dx,y,z,.095,.288,pick(jars),'paint')
         pole(dx,y+.143,z,.094,.035,red)
         box(dx,y,z+.094,.116,.077,.016,cream,'paint')
+        pole(dx,y+.119,z,.097,.011,0xa27e4c)
+        box(dx,y-.017,z+.104,.087,.009,.004,0xb3562b,'paint')
         if(j===1)pole(dx,.979,z,.048,.42,wood)
       }
     }
@@ -261,11 +268,16 @@ export function build({root,mat,label,rand,glow,shadow}) {
   }
   box(0,3.543,.146,3.24,.768,.235,0x41271e)
   sign('純喫茶 白樺',0,3.54,.28,3.114,.644,'#491e1b','#ffda89')
+  for(const s of [-1,1]){
+    box(0,3.54+s*.348,.26,3.139,.014,.022,0xb28852,'metal')
+    for(const k of [-1,1])pole(k*1.531,3.54+s*.291,.283,.014,.018,0xccac66).rotation.x=PI/2
+  }
   blade(1.453,5.15,'珈琲','#451e1b','#ffce74',.583,1.517)
   striped(3.264,2.826,1.023,[0xc53523,0xffeaca],13)
   windowFrame(-.916,1.37,-.155,.979,2.538,2,wood)
   pole(-.609,1.148,-.038,.027,.359,0xceac63)
   sign('営業中',-.917,1.75,-.075,.642,.197,'#672211','#ffdeaa')
+  for(const s of [-1,1])pole(-.609,1.148+s*.138,-.077,.021,.084,0xa58443).rotation.x=PI/2
   box(.584,.472,-.156,1.75,.8,.46,wood)
   windowFrame(.584,2.162,-.018,1.869,.472,4,wood)
   for(const x of [-.302,1.467])box(x,1.365,-.004,.089,1.181,.09,wood)

@@ -1,6 +1,7 @@
 import {MathUtils} from 'three'
 import {create} from './render.js'
 import {initial,film,free,tour,distance} from './camera.js'
+import {resolutionControl} from './mobile.js'
 import {icon} from './icons.js'
 import {audioControl} from './audio.js'
 
@@ -30,12 +31,14 @@ function init(){
   const modes=all('[data-mode]'),periods=all('[data-t]')
   const pressed=(el,val)=>el.setAttribute('aria-pressed',String(val))
   all('[data-icon]').forEach(el=>icon(el,el.dataset.icon))
+  const resolution=resolutionControl()
   function fit(){
-    resize(innerWidth,innerHeight,quality)
+    resize(innerWidth,innerHeight,quality,false,quality===0?resolution.scale:1)
     goal.zoom=MathUtils.clamp(goal.zoom,.84,distance(camera)/18.5)
     dirty=true
   }
   function choose(q){
+    resolution.reset()
     quality=q;menu.hidden=true;$('#quality').setAttribute('aria-expanded','false')
     $('#level').textContent=['Mobile','High','Ultra'][q]
     all('[data-q]').forEach(b=>pressed(b,+b.dataset.q===q))
@@ -150,7 +153,7 @@ function init(){
     if(e.code==='KeyR')$('#reset').click()
   })
   document.addEventListener('visibilitychange',()=>{last=0;audio()})
-  window.addEventListener('resize',fit)
+  window.addEventListener('resize',()=>{resolution.reset();fit()})
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();loading.className='';loading.textContent='描画を復旧しています'})
   canvas.addEventListener('webglcontextrestored',()=>location.reload())
   function tick(now){
@@ -185,6 +188,7 @@ function init(){
       camera.updateProjectionMatrix()
       dirty=true
     }
+    if(quality===0&&!paused&&!scrubbing&&resolution.measure(dt))fit()
     draw(t,fade)
     const minutes=Math.floor((t*48+360)%1440)
     const clock=[Math.floor(minutes/60),minutes%60].map(v=>String(v).padStart(2,'0')).join(':')

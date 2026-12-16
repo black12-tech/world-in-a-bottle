@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const server=await preview({preview:{port:4180,strictPort:true}})
 const {browser,page,errors}=await launch(1366,860,'http://localhost:4180/')
-const dir=process.env.OUT||'screenshots'
+const dir=process.env.OUT||'screenshots/controls'
 fs.mkdirSync(dir,{recursive:true})
 const click=sel=>page.locator(sel).click({timeout:90000})
 const snap=async name=>{

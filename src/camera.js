@@ -54,8 +54,10 @@ export function film(c,t){
   const i=shots.findIndex(s=>s[0]>t)-1,a=shots[i],b=shots[i+1]
   const d=b[0]-a[0],u=(t-a[0])/d
   const [,angle,r,y,x,ty,z]=a.map((v,k)=>v+(b[k]-v)*u*u*(3-2*u)+d*u*(1-u)*((1-u)*slope(i,k)-u*slope(i+1,k)))
-  const fit=1+Math.max(0,.8/c.aspect-1)*MathUtils.smoothstep(r,26,85)
+  // Leave a little more space below the heel on the two wide shots.
+  const wide=MathUtils.smoothstep(r,65,97)
+  const fit=1+.03*wide+Math.max(0,.8/c.aspect-1)*MathUtils.smoothstep(r,26,85)
   c.position.set(Math.sin(angle)*r*fit,ty+(y-ty)*fit,Math.cos(angle)*r*fit)
-  c.lookAt(x,ty,z)
+  c.lookAt(x,ty-1.15*wide,z)
   return 1-MathUtils.smoothstep(t,6,9)+MathUtils.smoothstep(t,22.4,25)
 }

@@ -102,7 +102,7 @@ function stopper(scene) {
   const rim = new T.DirectionalLight(0xd8eeff, 3.4)
   rim.position.set(3,1,-3)
   scene.add(key, rim, new T.HemisphereLight(0xfffffe,0xb4a399,.38))
-  return obj
+  return {obj,key}
 }
 
 const vertexShader = /* glsl */ `
@@ -124,6 +124,9 @@ varying vec4 clip;
 varying vec2 coord;
 uniform sampler2D tWorld, tDepth, tGrain;
 uniform float fade;
+uniform sampler2D groveMap,houseMap;
+uniform float villageLights;
+uniform vec3 skyTint,sunTint,sunVector;
 uniform mat4 project;
 uniform vec2 nearFar;
 float panel(float x, float center, float halfWidth, float penumbra) {
@@ -155,6 +158,15 @@ vec3 studio(vec3 r, float rim, float y) {
     + 8.2 * panel(r.y,.76,.029,.078) * panel(a,1.72,.095,.27)
     + 1.7 * panel(r.y,-.58,.015,.02) * panel(a,-.4,1.1,1.7));
   light += mix(cool, amber, .5+.5*r.x) * (.052 + .061*rim*rim + 1.55*pow(rim,19.));
+  float pool=pow(max(0.,dot(r,sunVector)),62.);
+  // Intersect reflected rays with the same cylindrical scenery as the direct view.
+  vec3 crossing=p+r*280./max(length(r.xz),.01);
+  vec2 envUV=vec2(.5+.15915494*atan(crossing.x,-crossing.z),.56+.783532*crossing.y/280.);
+  vec3 grove=textureLod(groveMap,envUV,1.85).rgb;
+  vec3 town=textureLod(houseMap,envUV,1.4).rgb;
+  float canopy=smoothstep(-.22,.4,r.y)*(1.-grove.r);
+  light+=(1.-grove.r)*town.b*villageLights*vec3(1.,.47,.19);
+  light=light*(.86+.20*sunTint)+skyTint*(.17+.57*canopy)+sunTint*(3.3*pool);
   return light;
 }
 void main() {
@@ -217,7 +229,7 @@ void main() {
 }
 `
 
-export function build({ scene, texture, depth, quality }) {
+export function build({scene,vista}) {
   const outer = lathe(15.2,-3,[
     [2,15.7,-3,16.4,-3,16.8,-2.97],
     [12,18.13,-2.86,18.51,-2.03,18.51,-.34],
@@ -238,26 +250,37 @@ export function build({ scene, texture, depth, quality }) {
     [4,18.,13.33,18.,3.08,18.,.27],
     [8,18.,-.92,17.44,-1.41,16.7,-1.45]
   ])
-  const plug = stopper(scene)
+  const {obj:plug,key}=stopper(scene)
   const uniforms = {
-    tWorld: { value: texture },
-    tDepth: { value: depth },
+    tWorld:{value:null},tDepth:{value:null},
+    groveMap:vista.mesh.material.uniforms.trees,
+    houseMap:vista.mesh.material.uniforms.town,
+    villageLights:{value:0},
     tGrain: { value: surface('glass') },
     nearFar: { value: new T.Vector2() },
     project: { value: new T.Matrix4() },
+    skyTint:{value:new T.Color()},sunTint:{value:new T.Color()},sunVector:{value:new T.Vector3()},
     fade: { value: 1 }
   }
   for (const geo of [inner,outer]) {
     const material = new T.ShaderMaterial({
       uniforms, vertexShader, fragmentShader,
-      defines: { INSIDE: geo===inner, LOW: quality==='Mobile' },
+      defines: { INSIDE: geo===inner },
       transparent: true, premultipliedAlpha: true
     })
     const mesh = new T.Mesh(geo,material)
     mesh.renderOrder = geo === inner ? 1 : 2
     scene.add(mesh)
   }
-  return (camera, fade = 1) => {
+  return (camera, fade, {day,night,dawn,dusk,phase,elev}, source) => {
+    uniforms.tWorld.value=source.texture
+    uniforms.tDepth.value=source.depthTexture
+    uniforms.skyTint.value.setRGB(.016+.24*day+.15*dawn+.32*dusk,.026+.26*day+.25*dawn+.13*dusk,.062+.24*day+.34*dawn)
+    uniforms.sunTint.value.setRGB(.18+.65*day+.88*dusk,.22+.57*day+.29*dusk,.37+.27*day+.42*dawn)
+    uniforms.sunVector.value.set(-Math.cos(phase)*.49,.032+Math.max(0,elev)*.7,-1).normalize()
+    uniforms.villageLights.value=night
+    key.color.setRGB(.65+.35*day+.39*dusk,.68+.19*day,.91-.24*day-.46*dusk)
+    key.intensity=1.63+.94*day+.8*dawn
     uniforms.fade.value = plug.material.opacity = fade
     uniforms.nearFar.value.set(camera.near, camera.far)
     uniforms.project.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)

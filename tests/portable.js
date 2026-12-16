@@ -16,7 +16,8 @@ try{
     ['night',28.6,2,'free',{yaw:-.09,pitch:.261,zoom:1.09}]
   ]){
     if(process.env.STILL&&name!==process.env.STILL)continue
-    fs.writeFileSync('screenshots/'+name+'.jpg',await frame(t,q,mode,params))
+    fs.mkdirSync('screenshots/portable',{recursive:true})
+    fs.writeFileSync('screenshots/portable/'+name+'.jpg',await frame(t,q,mode,params))
     console.log(name,await page.evaluate(()=>window.stats()))
   }
   assert.deepEqual(errors,[])

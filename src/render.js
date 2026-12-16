@@ -1,3 +1,6 @@
+import {build as landscape} from './landscape.js'
+import {detailLayers} from './mobile.js'
+import {polishedFloor} from './floor.js'
 import * as T from 'three'
 import {build as glass} from './glass.js'
 import {materials,batch} from './materials.js'
@@ -50,19 +53,8 @@ export function create(canvas){
     const l=new T.PointLight(0xff903f,0,5)
     l.position.set(-6+i*4,2.34,7.39);scene.add(l);windowBounce.push(l)
   }
-  const floor=new T.Mesh(new T.PlaneGeometry(520,520),new T.ShaderMaterial({
-    vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec2 p;
-    void main(){
-      float r=length(p);
-      float d=max(r-18.1,0.);
-      float grain=fract(sin(dot(floor(p*13.),vec2(15.62,78.233)))*438.54);
-      vec3 shade=vec3(.014,.017,.021)*exp(-.001*d*d)*(.91+.18*grain);
-      shade+=vec3(.086,.051,.019)*exp(-.023*d*d)*(.18+.82*pow(abs(sin(atan(p.y,p.x)*3.+.4)),8.));
-      gl_FragColor=vec4(shade*smoothstep(17.9,20.8,r)+vec3(.003,.004,.006),1.);
-    }`
-  }))
-  floor.position.y=-3.04;floor.rotation.x=-Math.PI/2;scene.add(floor)
+  const vista=landscape()
+  let fixed=false
   const points=[]
   for(let i=0;i<520;i++){
     const r=16*Math.sqrt(ctx.rand()),a=ctx.rand()*6.28
@@ -71,11 +63,15 @@ export function create(canvas){
   const dust=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(points,3)),
     new T.PointsMaterial({map:ctx.soft,size:.13,color:0xffd286,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
   scene.add(dust)
+  const tune=detailLayers(scene,camera)
+  let lastShadow=-10
   const hdr=renderer.extensions.has('EXT_color_buffer_float')
   const type=hdr?T.HalfFloatType:T.UnsignedByteType
+  const surface=polishedFloor(type)
+  const copy=screen('uniform sampler2D tex;void main(){gl_FragColor=texture2D(tex,v);}',{tex:{value:null}})
   const a=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1)})
   const b=new T.WebGLRenderTarget(1,1,{type,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
-  const updateBottle=glass({scene:bottle,texture:a.texture,depth:a.depthTexture})
+  const updateBottle=glass({scene:bottle,vista})
   const flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const uniforms={base:{value:a.texture},dep:{value:a.depthTexture},pixel:{value:new T.Vector2()},quality:{value:1},mist:{value:0}}
   const resolve=screen(`
@@ -116,17 +112,27 @@ export function create(canvas){
       vec3 c=textureLod(frame,v,0.).rgb;
       vec3 soft=textureLod(frame,v,1.).rgb;
       float contrast=length(soft-c);
-      c=mix(c,soft,.36*smoothstep(.05,.42,contrast));
+      // Filter subpixel branches and cables without softening flat paint.
+      if(quality>0&&contrast>.025){
+        vec2 d=pixel*.58;
+        vec3 taps=textureLod(frame,v+d,0.).rgb+textureLod(frame,v-d,0.).rgb+
+                  textureLod(frame,v+vec2(d.x,-d.y),0.).rgb+textureLod(frame,v+vec2(-d.x,d.y),0.).rgb;
+        soft=mix(soft,taps*.25,.68);
+      }
+      c=mix(c,soft,.48*smoothstep(.025,.34,contrast));
       vec3 fog=textureLod(frame,v,4.).rgb*.65+textureLod(frame,v,5.6).rgb*.35;
       c+=.19*max(fog-.13,0.);
-      c*=1.-.61*dot(v-.5,v-.5);
+      c*=1.-.83*dot(v-.5,v-.5);
       c=ACESFilmicToneMapping(c);
       c=pow(c,vec3(.4545));
       float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
       gl_FragColor=vec4(c+.014*grain,1.);
     }`,{...uniforms,frame:{value:b.texture},toneMappingExposure:{value:1.05}})
-  function resize(w,h,q,exact=false){
-    const ratio=exact?1:Math.min([1,1.5,2][q],devicePixelRatio||1,Math.sqrt([800000,2300000,5000000][q]/w/h))
+  function resize(w,h,q,exact=false,scale=1){
+    lastShadow=-10
+    tune(q===0)
+    fixed=exact
+    const ratio=exact?1:scale*Math.min([1,1.5,2][q],devicePixelRatio||1,Math.sqrt([800000,2300000,5000000][q]/w/h))
     w=Math.round(w*ratio);h=Math.round(h*ratio)
     renderer.setSize(w,h,false)
     camera.aspect=w/h;camera.updateProjectionMatrix()
@@ -161,12 +167,30 @@ export function create(canvas){
     windowBounce.forEach((l,i)=>l.intensity=14*smooth(night,i*.14,.48+i*.14))
     dust.rotation.y=t*Math.PI/15;dust.material.opacity=.3+.54*gold
     uniforms.mist.value=Math.exp(-((h-6)**2)/1.9)
-    animate.forEach(fn=>fn?.(t,h,night))
+    const dawn=Math.exp(-((h-6)**2)/2.55),dusk=Math.exp(-((h-17.9)**2)/2.65)
+    const lightState={t,h,phase,elev,day,night,gold,dawn,dusk}
+    const q=uniforms.quality.value
+    sky.color.lerp(color(0xffc890),dusk*.49)
+    sky.groundColor.lerp(color(0xa9c6f0),dawn*.48)
+    rim.color.lerp(color(0xff923c),dusk*.8)
+    camera.updateMatrixWorld()
+    animate.forEach(fn=>fn?.(t,h,night,camera,q))
+    vista.update(camera,lightState,q)
     scene.background=null
     renderer.info.reset()
-    renderer.setRenderTarget(a);renderer.setClearColor(0x090b10);renderer.clear();renderer.render(scene,camera)
+    // Directional shadow coordinates are independent of the viewer's orbit.
+    // Mobile may reuse one map for several displays of nearly the same time.
+    const refresh=q>0||fixed||Math.abs(t-lastShadow)>=1/24
+    renderer.shadowMap.autoUpdate=refresh
+    if(refresh)lastShadow=t
+    surface.render(renderer,camera,scene,bottle,updateBottle,copy,flat,lightState,fade,q,fixed)
+    renderer.setRenderTarget(a);renderer.setClearColor(0x090b10);renderer.clear()
+    renderer.render(vista.mesh,camera)
+    renderer.render(surface.floor,camera)
+    renderer.render(scene,camera)
+    renderer.shadowMap.autoUpdate=true
     renderer.setRenderTarget(b);renderer.clear();renderer.render(resolve,flat)
-    if(fade>.001){updateBottle(camera,fade);renderer.render(bottle,camera)}
+    if(fade>.001){updateBottle(camera,fade,lightState,a);renderer.render(bottle,camera)}
     renderer.setRenderTarget(null);renderer.render(post,flat)
   }
   return {camera,draw,resize,renderer}

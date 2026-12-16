@@ -11,7 +11,8 @@
     "verify": "node scripts/verify.js",
     "sound": "node scripts/sound.js",
     "portable": "node scripts/portable.js",
-    "compact": "node scripts/sound.js --compact"
+    "compact": "node scripts/sound.js",
+    "compare": "node scripts/comparison.js"
   },
   "repository": {
     "type": "git",

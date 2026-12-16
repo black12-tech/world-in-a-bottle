@@ -1,17 +1,17 @@
 // Botanical miniatures. Each spray is made of individually tinted folded leaves,
 // with crown-scale normals to keep the masses readable through the glass.
 import * as T from 'three'
+import {botany} from './botany.js'
 
 const V = (x,y,z) => new T.Vector3(x,y,z)
 const TAU = 2 * Math.PI
 const radial = (a,r,h=0) => V(Math.sin(a)*r,h,Math.cos(a)*r)
-const crown = new T.IcosahedronGeometry(1).attributes.position
 const colors = {
   pine: [0x254937,0x547637,0x90a84b],
   sugi: [0x0f3432,0x31624b,0x759153],
   maple: [0x445725,0x91ae36,0xe6d862],
   oak: [0x243b1e,0x598023,0xacc23d],
-  cherry: [0x9c454b,0xf59b98,0xffefd4],
+  cherry: [0xb05e6b,0xffb9bc,0xfff4e1],
   hedge: [0x153f24,0x50792b,0xaab933]
 }
 
@@ -52,9 +52,8 @@ export function build({root,mat,rand,shadow}) {
   const range=(a,b)=>a+rand()*(b-a)
   const {point,finish,time}=foliageBatch(root,mat)
   const up=V(0,1,0)
-  const bark=mat(0x62402d,'wood')
-  const trunk=mat(0x4c3527,'wood')
-  function stem(a,b,r0,r1,m=bark,count=5) {
+  const grove=botany(root,time)
+  function stem(a,b,r0,r1,m,count=5) {
     const diff=b.clone().sub(a)
     const item=new T.Mesh(new T.CylinderGeometry(r1,r0,diff.length(),count,1,true),m)
     item.position.lerpVectors(a,b,.5)
@@ -79,22 +78,10 @@ export function build({root,mat,rand,shadow}) {
       return (level>0?mid.clone().lerp(high,level):mid.clone().lerp(low,-level)).multiplyScalar(tint)
     }
     const size=V(r,r*shape,r*range(.76,1.1))
-    for(let i=0;i<crown.count;i++) {
-      const n=V().fromBufferAttribute(crown,i)
-      const p=n.clone().multiply(size).add(c)
-      point(p,n,col(n.y*.67-.26))
-    }
-    for(let i=0;i<density;i++) {
-      const a=TAU*rand()
-      const h=range(-.86,1)
-      const normal=radial(a,Math.sqrt(1-h*h),h)
-      const start=normal.clone().multiply(size).multiplyScalar(range(.66,.97)).add(c)
-      const d=normal.clone().multiply(size).multiplyScalar(range(.32,.55))
-      d.y+=range(-.12,.26)*r
-      const color=col(Math.min(1,Math.max(-1,h*.7+range(-.21,.41))))
-      const lighting=normal.clone().lerp(up,.29).normalize()
-      blade(start,d,r*range(.10,.24),color,lighting,a+1.57)
-    }
+    grove.spray(c,r,shape,palette,size,col)
+    // Keep the original random stream for existing species placements,
+    // flowers and animated props. Shoot detail uses its own seed.
+    for(let i=0;i<density*7;i++)rand()
   }
 
   // Trees with a crooked main axis, three levels of taper and staggered boughs.
@@ -105,17 +92,16 @@ export function build({root,mat,rand,shadow}) {
     shadow(x,y+.012,z,Math.min(h*.44,2.1),Math.min(h*.42,1.5),.65)
     let p=rootPos.clone()
     const radius=h*(pine?.036:.027)
-    for(let i=0;i<6;i++){
-      const base=radial(i*1.05,radius*range(1.5,2.6),.02).add(p)
-      stem(base,p.clone().add(V(0,radius*2,0)),.02,radius*.63,trunk)
-    }
+    grove.roots(p,radius)
+    for(let i=0;i<6;i++)rand()
+    const spine=[p]
     const segments=conifer?8:6
     const dir=rand()*TAU
     for(let j=0;j<segments;j++) {
       const k=j/(segments-1)
       const rise=conifer?.14:pine?.30:.28
       const next=radial(dir+j*1.4,h*(conifer?.009:.045),h*(rise+k*(.98-rise))).add(rootPos)
-      stem(p,next,(1-k*.85)*radius,Math.max(.013,(.83-k*.88)*radius),trunk,8)
+      spine.push(next)
       p=next
       const n=conifer?4:pine?2:3
       for(let i=0;i<n;i++) {
@@ -125,16 +111,18 @@ export function build({root,mat,rand,shadow}) {
         const length=clearance*h*width*(conifer?(1-.94*k):(.22+Math.sin((k*.87+.18)*Math.PI)*.8))*range(.75,1.21)
         const lift=conifer?-.04:pine?.065:.165
         const bend=radial(angle-.24,length*.56,h*lift*range(.44,.88)).add(p)
-        stem(p,bend,radius*.53,radius*.28)
+        const bough=radius*(1-.61*k)
+        grove.stem(p,bend,bough*.53,bough*.28)
         for(let b=0;b<(pine?3:2);b++){
           const tip=radial(angle+(b-.5)*.84,length*.54,h*(lift*.52+range(-.02,.036))).add(bend)
-          stem(bend,tip,radius*.3,.016)
+          grove.stem(bend,tip,bough*.3,.012)
           const radiusScale=conifer?.094:pine?.107:.125
           const r=h*radiusScale*range(.77,1.21)*(conifer?1-.74*k:1-.28*k)
           clump(tip,r,pine?.39:conifer?.66:.8,kind,blossom?48:conifer?14:26)
         }
       }
     }
+    grove.trunk(spine,radius)
     clump(p,h*(conifer?.06:.115),pine?.45:conifer?1.75:.9,kind)
   }
   tree(-9.4,.14,3.65,7.45,'maple')
@@ -202,6 +190,7 @@ export function build({root,mat,rand,shadow}) {
   const pots=[-7.96,-7.54,-4.48,-4.06,-.27,.15,3.69,4.15,7.76]
   pots.forEach((x,i)=>pot(x,6.97+rand()*.18,range(.124,.182),i))
   finish()
+  grove.finish()
 
   // A flock of swallows. Single dynamic buffer, periodic wingbeats and flight.
   const data = new T.BufferAttribute(new Float32Array(5*8*3*3),3)
@@ -211,7 +200,8 @@ export function build({root,mat,rand,shadow}) {
   birds.frustumCulled=false
   birds.userData.dynamic=true
   root.add(birds)
-  return function update(t,hour,night){
+  return function update(t,hour,night,camera,quality){
+    grove.update(night,camera,quality)
     const phase=TAU*t/30
     time.value=phase
     const activity=1-T.MathUtils.smoothstep(night,.42,.9)
