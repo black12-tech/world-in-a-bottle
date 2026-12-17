@@ -2,7 +2,7 @@ import {build} from 'vite'
 import fs from 'node:fs'
 const result=await build({
   configFile:false,
-  build:{write:false,modulePreload:false,rollupOptions:{output:{inlineDynamicImports:true}}}
+  build:{assetsInlineLimit:Infinity,write:false,modulePreload:false,rollupOptions:{output:{inlineDynamicImports:true}}}
 })
 const read=path=>fs.readFileSync(path,'utf8')
 const css=result.output.find(f=>f.fileName.endsWith('.css')).source

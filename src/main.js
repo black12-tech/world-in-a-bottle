@@ -7,14 +7,16 @@ import {audioControl} from './audio.js'
 
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const canvas=$('canvas'), loading=$('#loading')
-function init(){
+async function init(){
   const view=create(canvas)
+  let quality=matchMedia('(pointer:coarse) and (max-width: 1100px)').matches?0:1
+  await view.prepare(quality)
   const {draw,camera,resize}=view
   if(new URLSearchParams(location.search).has('record')){
     document.body.classList.add('record')
     let last=-1
-    window.shot=(t,q=1,mode='film',params={})=>{
-      if(last!==q){resize(innerWidth,innerHeight,q,true);last=q}
+    window.shot=async (t,q=1,mode='film',params={})=>{
+      if(last!==q){await view.prepare(q);resize(innerWidth,innerHeight,q,true);last=q}
       camera.fov=mode==='tour'?49:31;camera.updateProjectionMatrix()
       draw(t,mode==='film'?film(camera,t):mode==='tour'?tour(camera,t):free(camera,{...initial,...params}))
       return canvas.toDataURL('image/jpeg',.97)
@@ -23,7 +25,6 @@ function init(){
     return
   }
   let t=0,mode='free',paused=matchMedia('(prefers-reduced-motion: reduce)').matches
-  let quality=matchMedia('(pointer:coarse) and (max-width: 1100px)').matches?0:1
   let sound=false,dirty=true,last=0,fade=1,transition=null,dragged=false
   const goal={...initial},orbit={...initial}, touches=new Map()
   const play=$('#play'),seek=$('#seek'),menu=$('#menu'),speaker=$('#sound'),full=$('#full')
@@ -39,6 +40,7 @@ function init(){
   }
   function choose(q){
     resolution.reset()
+    if(q!==quality)view.prepare(q).then(()=>{dirty=true}).catch(console.error)
     quality=q;menu.hidden=true;$('#quality').setAttribute('aria-expanded','false')
     $('#level').textContent=['Mobile','High','Ultra'][q]
     all('[data-q]').forEach(b=>pressed(b,+b.dataset.q===q))
@@ -205,7 +207,7 @@ function init(){
   }
   requestAnimationFrame(tick)
 }
-try{init()}catch(error){
+init().catch(error=>{
   loading.textContent='WebGL 2 対応のブラウザで再読み込みしてください'
   console.error(error)
-}
+})

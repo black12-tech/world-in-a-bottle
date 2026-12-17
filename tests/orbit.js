@@ -3,14 +3,15 @@ import {preview} from 'vite'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
-// Exercise the fallback path on a real WebGL canvas. This is a capability
-// check in Chromium and does not simulate WebKit's GL implementation.
+// Confirm that losing the Canvas filter API has no impact on the WebGL sky.
+// This Chromium test does not simulate WebKit's GL implementation.
 const server=await preview({preview:{port:4187,strictPort:true}})
 const {browser,page,frame,errors}=await launch(600,450,'http://localhost:4187/?record')
 try{
-  const dir='screenshots/portable'
+  const dir=process.env.OUT||'screenshots/portable'
   mkdirSync(dir,{recursive:true})
-  writeFileSync(dir+'/filtered.jpg',await frame(7.5,0,'free',{yaw:0}))
+  const reference=await frame(7.5,0,'free',{yaw:0})
+  writeFileSync(dir+'/filtered.jpg',reference)
   await page.addInitScript(()=>{delete CanvasRenderingContext2D.prototype.filter})
   await page.reload({waitUntil:'load',timeout:90000})
   await page.waitForFunction(()=>!!window.shot,null,{timeout:90000})
@@ -19,7 +20,11 @@ try{
   for(let k=0;k<=12;k++){
     const photo=await frame(7.5,0,'free',{yaw:k*Math.PI/6})
     assert.ok(photo.length>10000)
-    if(!k)start=photo
+    if(!k){
+      start=photo
+      assert.ok(reference.equals(start),'Canvas filter availability changed the image')
+      console.log('Identical output with and without Canvas filter')
+    }
     if(k===12){
       // A complete turn should project the same frame. Compare RGB instead
       // of JPEG bytes so tiny trigonometric rounding errors are harmless.

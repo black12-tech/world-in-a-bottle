@@ -53,7 +53,7 @@ export function create(canvas){
     const l=new T.PointLight(0xff903f,0,5)
     l.position.set(-6+i*4,2.34,7.39);scene.add(l);windowBounce.push(l)
   }
-  const vista=landscape()
+  const vista=landscape(renderer.capabilities.maxTextureSize)
   let fixed=false
   const points=[]
   for(let i=0;i<520;i++){
@@ -193,5 +193,5 @@ export function create(canvas){
     if(fade>.001){updateBottle(camera,fade,lightState,a);renderer.render(bottle,camera)}
     renderer.setRenderTarget(null);renderer.render(post,flat)
   }
-  return {camera,draw,resize,renderer}
+  return {camera,draw,resize,renderer,prepare:vista.prepare}
 }

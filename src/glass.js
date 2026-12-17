@@ -132,6 +132,11 @@ uniform vec2 nearFar;
 float panel(float x, float center, float halfWidth, float penumbra) {
   return 1. - smoothstep(halfWidth, halfWidth + penumbra, abs(x - center));
 }
+vec2 reflectionUV(vec3 dir,float radius,float top,float height){
+  float k=dot(p.xz,dir.xz),a=max(1.e-6,dot(dir.xz,dir.xz));
+  vec3 hit=p+dir*(sqrt(k*k+a*(radius*radius-dot(p.xz,p.xz)))-k)/a;
+  return vec2(.5+.15915494*atan(hit.x,-hit.z),1.-(1024.-1303.79729*hit.y/radius-top)/height);
+}
 vec3 studio(vec3 r, float rim, float y) {
   vec3 dir = normalize(vec3(cameraPosition.x, .0001, cameraPosition.z));
   vec3 right = vec3(dir.z, 0., -dir.x);
@@ -160,10 +165,8 @@ vec3 studio(vec3 r, float rim, float y) {
   light += mix(cool, amber, .5+.5*r.x) * (.052 + .061*rim*rim + 1.55*pow(rim,19.));
   float pool=pow(max(0.,dot(r,sunVector)),62.);
   // Intersect reflected rays with the same cylindrical scenery as the direct view.
-  vec3 crossing=p+r*280./max(length(r.xz),.01);
-  vec2 envUV=vec2(.5+.15915494*atan(crossing.x,-crossing.z),.56+.783532*crossing.y/280.);
-  vec3 grove=textureLod(groveMap,envUV,1.85).rgb;
-  vec3 town=textureLod(houseMap,envUV,1.4).rgb;
+  vec3 grove=textureLod(groveMap,reflectionUV(r,290.,413.,1024.),3.3).rgb;
+  vec3 town=textureLod(houseMap,reflectionUV(r,510.,794.,768.),3.4).rgb;
   float canopy=smoothstep(-.22,.4,r.y)*(1.-grove.r);
   light+=(1.-grove.r)*town.b*villageLights*vec3(1.,.47,.19);
   light=light*(.86+.20*sunTint)+skyTint*(.17+.57*canopy)+sunTint*(3.3*pool);
